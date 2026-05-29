@@ -20,7 +20,7 @@ cargo build --release --manifest-path rust/Cargo.toml
 ### Basic workflow
 
 ```bash
-co-gitsune analyze   # scan git history and save results to co-change-data.json
+co-gitsune analyze   # scan git history and save results to co-change-data.gitsune.json
 co-gitsune display   # view the results
 ```
 
@@ -34,7 +34,7 @@ co-gitsune analyze [options]
 
 | Option | Description |
 |--------|-------------|
-| `--data <path>` | Path to the output data file (default: `co-change-data.json`) |
+| `--data <path>` | Path to the output data file (default: `co-change-data.gitsune.json`) |
 | `--since <date>` | Only analyze commits after this date (e.g. `2024-01-01`) |
 | `--max-commits <n>` | Limit analysis to the most recent N commits |
 | `--update`, `-u` | Incrementally update existing data with new commits |
@@ -64,7 +64,7 @@ co-gitsune display [options]
 
 | Option | Description |
 |--------|-------------|
-| `--data <path>` | Path to the data file (default: `co-change-data.json`) |
+| `--data <path>` | Path to the data file (default: `co-change-data.gitsune.json`) |
 | `--top <n>` | Show top N pairs (default: `20`) |
 | `--filter <file>` | Only show pairs involving this file |
 | `--markdown` | Output in Markdown table format |
@@ -101,7 +101,7 @@ co-gitsune can run as an MCP server for use with Claude Desktop or Cursor, enabl
 # Build with MCP support
 cargo build --release --manifest-path rust/Cargo.toml --features mcp
 
-# Run as MCP server (reads from co-change-data.json)
+# Run as MCP server (reads from co-change-data.gitsune.json)
 co-gitsune mcp
 ```
 

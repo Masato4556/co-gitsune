@@ -30,7 +30,7 @@ enum Commands {
     /// Analyze the git repository and save co-change data.
     Analyze {
         /// Path to the output data file.
-        #[arg(long, default_value = "co-change-data.json")]
+        #[arg(long, default_value = "co-change-data.gitsune.json")]
         data: PathBuf,
         /// Delete existing data and start fresh.
         #[arg(long)]
@@ -48,7 +48,7 @@ enum Commands {
     /// Display co-change analysis results.
     Display {
         /// Path to the data file.
-        #[arg(long, default_value = "co-change-data.json")]
+        #[arg(long, default_value = "co-change-data.gitsune.json")]
         data: PathBuf,
         /// Number of top pairs to show.
         #[arg(long, default_value_t = 20)]
@@ -64,7 +64,7 @@ enum Commands {
     #[cfg(feature = "mcp")]
     Mcp {
         /// Path to the co-change data file.
-        #[arg(long, default_value = "co-change-data.json")]
+        #[arg(long, default_value = "co-change-data.gitsune.json")]
         data: PathBuf,
     },
 }

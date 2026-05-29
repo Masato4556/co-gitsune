@@ -31,7 +31,7 @@ cargo run --features mcp -- mcp
 ## CLI Usage
 
 ```bash
-# Analyze current repo, save to co-change-data.json
+# Analyze current repo, save to co-change-data.gitsune.json
 co-gitsune analyze
 
 # Incremental update from last recorded commit
@@ -53,7 +53,7 @@ co-gitsune display --markdown
 
 ### Data Flow
 ```
-git log (subprocess) → CoChangeAnalyzer → co-change-data.json → filter_pairs() → Formatter → stdout
+git log (subprocess) → CoChangeAnalyzer → co-change-data.gitsune.json → filter_pairs() → Formatter → stdout
 ```
 
 ### Ignore Patterns
@@ -63,4 +63,4 @@ git log (subprocess) → CoChangeAnalyzer → co-change-data.json → filter_pai
 `counts` is stored internally as `HashMap<u32, HashMap<u32, u32>>` but serialized with **string keys** for JSON compatibility.
 
 ### MCP Server (`--features mcp`)
-Uses the `rmcp = "0.1"` crate. `CoGitsuneServer` must `#[derive(Clone)]` as required by `rmcp`'s `ServerHandler` trait. The MCP subcommand reads from a pre-existing `co-change-data.json` file and exposes it as MCP tools for Claude Desktop / Cursor.
+Uses the `rmcp = "0.1"` crate. `CoGitsuneServer` must `#[derive(Clone)]` as required by `rmcp`'s `ServerHandler` trait. The MCP subcommand reads from a pre-existing `co-change-data.gitsune.json` file and exposes it as MCP tools for Claude Desktop / Cursor.
