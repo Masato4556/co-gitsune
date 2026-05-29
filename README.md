@@ -99,18 +99,6 @@ dist/
 *.snap
 ```
 
-## MCP Server
-
-co-gitsune can run as an MCP server for use with Claude Desktop or Cursor, enabling AI-assisted refactoring analysis directly from co-change data.
-
-```bash
-# Build with MCP support
-cargo build --release --features mcp
-
-# Run as MCP server (reads from co-change-data.gitsune.json)
-co-gitsune mcp
-```
-
 ## License
 
 MIT

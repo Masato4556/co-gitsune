@@ -5,8 +5,6 @@ mod ignore;
 mod scorer;
 mod types;
 
-#[cfg(feature = "mcp")]
-mod mcp;
 
 use std::path::PathBuf;
 use std::process;
@@ -72,13 +70,6 @@ enum Commands {
         /// Score to sort by.
         #[arg(long, default_value = "count", value_enum)]
         score: ScoreMode,
-    },
-    /// Start as an MCP server (requires --features mcp build).
-    #[cfg(feature = "mcp")]
-    Mcp {
-        /// Path to the co-change data file.
-        #[arg(long, default_value = "co-change-data.gitsune.json")]
-        data: PathBuf,
     },
 }
 
@@ -172,10 +163,6 @@ fn main() {
         Commands::Display { data, top, filter, markdown, score } => {
             run_display(data, top, filter, markdown, score)
         }
-        #[cfg(feature = "mcp")]
-        Commands::Mcp { data } => tokio::runtime::Runtime::new()
-            .expect("failed to create tokio runtime")
-            .block_on(mcp::run_mcp_server(data)),
     };
 
     if let Err(e) = result {

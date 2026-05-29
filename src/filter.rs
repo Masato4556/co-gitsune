@@ -1,8 +1,6 @@
 use std::collections::HashMap;
 
-#[cfg(feature = "mcp")]
-use crate::analyzer::CoChangeAnalyzer;
-use crate::scorer::{CountScorer, Scorer};
+use crate::scorer::Scorer;
 use crate::types::{AnalysisData, FilePair, FileId, RepoPath};
 
 pub fn filter_pairs(data: &AnalysisData, top_n: Option<usize>, filter_file: Option<&str>, scorer: &dyn Scorer) -> Vec<FilePair> {
@@ -32,22 +30,11 @@ pub fn filter_pairs(data: &AnalysisData, top_n: Option<usize>, filter_file: Opti
     collect_pairs(&counts, &id_to_file, &file_change_counts, top_n, filter_id, scorer)
 }
 
-#[cfg(feature = "mcp")]
-pub(crate) fn filter_pairs_from_analyzer(
-    analyzer: &CoChangeAnalyzer,
-    top_n: Option<usize>,
-    filter_file: Option<&str>,
-) -> Vec<FilePair> {
-    let filter_id = filter_file.and_then(|f| analyzer.file_to_id.get(f).copied());
-    if filter_file.is_some() && filter_id.is_none() {
-        return Vec::new();
-    }
-    collect_pairs(&analyzer.counts, &analyzer.id_to_file, &analyzer.file_change_counts, top_n, filter_id, &CountScorer)
-}
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::scorer::CountScorer;
     use crate::types::AnalysisData;
     use std::collections::HashMap;
 
