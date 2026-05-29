@@ -5,7 +5,14 @@ Analyze git commit history to find files that frequently change together.
 ## Installation
 
 ```bash
-npm install -g co-gitsune
+cargo install --path rust
+```
+
+Or build manually:
+
+```bash
+cargo build --release --manifest-path rust/Cargo.toml
+# Binary: rust/target/release/co-gitsune
 ```
 
 ## CLI Usage
@@ -72,7 +79,7 @@ co-gitsune display
 co-gitsune display --top 50 --markdown
 
 # Show pairs involving a specific file
-co-gitsune display --filter src/auth.ts
+co-gitsune display --filter src/auth.rs
 ```
 
 ## .gitsuneignore
@@ -86,19 +93,16 @@ dist/
 *.snap
 ```
 
-## Library Usage
+## MCP Server
 
-```typescript
-import { CoChangeAnalyzer } from 'co-gitsune';
-import { filterPairs, formatPairs } from 'co-gitsune/results';
+co-gitsune can run as an MCP server for use with Claude Desktop or Cursor, enabling AI-assisted refactoring analysis directly from co-change data.
 
-const analyzer = new CoChangeAnalyzer('co-change-data.json');
-analyzer.updateWithGit();
-analyzer.saveData();
+```bash
+# Build with MCP support
+cargo build --release --manifest-path rust/Cargo.toml --features mcp
 
-const data = JSON.parse(fs.readFileSync('co-change-data.json', 'utf-8'));
-const pairs = filterPairs(data.counts, data.idToFile, { topN: 10 });
-formatPairs(pairs, 'cli');
+# Run as MCP server (reads from co-change-data.json)
+co-gitsune mcp
 ```
 
 ## License

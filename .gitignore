@@ -1,16 +1,8 @@
-# Dependencies
-node_modules/
-
-# TypeScript build output
-dist/
-
 # Analysis output (generated data files)
 co-change-data.json
 
-# Python
-__pycache__/
-*.pyc
-.pytest_cache/
+# Rust build output
+target/
 
 # macOS
 .DS_Store
