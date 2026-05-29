@@ -68,15 +68,17 @@ impl std::borrow::Borrow<str> for RepoPath {
 }
 
 /// JSON-compatible representation of the analysis data.
-/// `counts` uses String keys to match the TypeScript output format.
+/// `counts` uses String keys for JSON compatibility.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AnalysisData {
     pub last_hash: Option<String>,
     pub file_to_id: HashMap<String, u32>,
     pub id_to_file: Vec<String>,
-    /// Outer key = file id (as string), inner key = file id (as string), value = co-change count.
     pub counts: HashMap<String, HashMap<String, u32>>,
+    /// Number of commits each file appeared in.
+    #[serde(default)]
+    pub file_change_counts: HashMap<String, u32>,
 }
 
 impl AnalysisData {
@@ -90,6 +92,7 @@ impl AnalysisData {
 #[derive(Debug, Clone)]
 pub struct FilePair {
     pub count: u32,
+    pub score: f64,
     pub file1: RepoPath,
     pub file2: RepoPath,
 }

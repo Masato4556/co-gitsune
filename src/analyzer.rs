@@ -14,6 +14,8 @@ pub struct CoChangeAnalyzer {
     pub(crate) file_to_id: HashMap<RepoPath, FileId>,
     /// Internal counts use FileId keys for type safety; converted to/from String keys for JSON.
     pub(crate) counts: HashMap<FileId, HashMap<FileId, u32>>,
+    /// Number of commits each file appeared in.
+    pub(crate) file_change_counts: HashMap<FileId, u32>,
     pub(crate) ignore_patterns: Vec<GlobPattern>,
 }
 
@@ -25,6 +27,7 @@ impl CoChangeAnalyzer {
             id_to_file: Vec::new(),
             file_to_id: HashMap::new(),
             counts: HashMap::new(),
+            file_change_counts: HashMap::new(),
             ignore_patterns: Vec::new(),
         }
     }
@@ -59,6 +62,9 @@ impl CoChangeAnalyzer {
         let mut ids: Vec<FileId> = files.iter().map(|f| self.get_id(f)).collect();
         ids.sort_unstable();
         ids.dedup();
+        for &id in &ids {
+            *self.file_change_counts.entry(id).or_default() += 1;
+        }
         for i in 0..ids.len() {
             for j in (i + 1)..ids.len() {
                 let id1 = ids[i];
@@ -200,11 +206,16 @@ impl CoChangeAnalyzer {
                 (k1.0.to_string(), inner_str)
             })
             .collect();
+        let file_change_counts = self.file_change_counts
+            .iter()
+            .map(|(k, v)| (k.0.to_string(), *v))
+            .collect();
         AnalysisData {
             last_hash: self.last_hash.as_ref().map(|h| h.as_str().to_string()),
             file_to_id: self.file_to_id.iter().map(|(k, v)| (k.as_str().to_string(), v.0)).collect(),
             id_to_file: self.id_to_file.iter().map(|p| p.as_str().to_string()).collect(),
             counts,
+            file_change_counts,
         }
     }
 
@@ -223,6 +234,10 @@ impl CoChangeAnalyzer {
                     .collect();
                 Some((id1, inner_map))
             })
+            .collect();
+        self.file_change_counts = data.file_change_counts
+            .iter()
+            .filter_map(|(k, v)| Some((FileId(k.parse::<u32>().ok()?), *v)))
             .collect();
     }
 }

@@ -2,6 +2,7 @@ mod analyzer;
 mod filter;
 mod formatter;
 mod ignore;
+mod scorer;
 mod types;
 
 #[cfg(feature = "mcp")]
@@ -16,7 +17,16 @@ use clap::{Parser, Subcommand};
 use analyzer::CoChangeAnalyzer;
 use filter::filter_pairs;
 use formatter::{CliFormatter, Formatter, MarkdownFormatter};
+use scorer::{CountScorer, JaccardScorer, Scorer};
 use types::AnalysisData;
+
+#[derive(clap::ValueEnum, Clone)]
+enum ScoreMode {
+    /// Sort by raw co-change count (default).
+    Count,
+    /// Sort by Jaccard similarity: co_change / (count_a + count_b - co_change).
+    Jaccard,
+}
 
 #[derive(Parser)]
 #[command(name = "co-gitsune", about = "Git co-change coupling analyzer")]
@@ -59,6 +69,9 @@ enum Commands {
         /// Output in Markdown table format.
         #[arg(long)]
         markdown: bool,
+        /// Score to sort by.
+        #[arg(long, default_value = "count", value_enum)]
+        score: ScoreMode,
     },
     /// Start as an MCP server (requires --features mcp build).
     #[cfg(feature = "mcp")]
@@ -121,14 +134,18 @@ fn run_analyze(
     Ok(())
 }
 
-fn run_display(data: PathBuf, top: usize, filter: Option<String>, markdown: bool) -> Result<()> {
+fn run_display(data: PathBuf, top: usize, filter: Option<String>, markdown: bool, score: ScoreMode) -> Result<()> {
     if !data.exists() {
         eprintln!("Error: {} not found.", data.display());
         process::exit(1);
     }
 
+    let scorer: Box<dyn Scorer> = match score {
+        ScoreMode::Count => Box::new(CountScorer),
+        ScoreMode::Jaccard => Box::new(JaccardScorer),
+    };
     let analysis = AnalysisData::from_file(&data)?;
-    let pairs = filter_pairs(&analysis, Some(top), filter.as_deref());
+    let pairs = filter_pairs(&analysis, Some(top), filter.as_deref(), scorer.as_ref());
 
     println!("\nCo-change Analysis Results (Total pairs: {})", pairs.len());
     if let Some(ref f) = filter {
@@ -152,8 +169,8 @@ fn main() {
         Commands::Analyze { data, reset, update, since, max_commits } => {
             run_analyze(data, reset, update, since, max_commits)
         }
-        Commands::Display { data, top, filter, markdown } => {
-            run_display(data, top, filter, markdown)
+        Commands::Display { data, top, filter, markdown, score } => {
+            run_display(data, top, filter, markdown, score)
         }
         #[cfg(feature = "mcp")]
         Commands::Mcp { data } => tokio::runtime::Runtime::new()

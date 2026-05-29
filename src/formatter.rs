@@ -13,9 +13,10 @@ impl Formatter for CliFormatter {
         }
         let max_f1 = pairs.iter().map(|p| p.file1.as_str().len()).max().unwrap_or(6);
         let header = format!(
-            "{:>4} | {:>5} | {:<width$} | File 2",
+            "{:>4} | {:>5} | {:>7} | {:<width$} | File 2",
             "Rank",
             "Count",
+            "Score",
             "File 1",
             width = max_f1
         );
@@ -23,9 +24,10 @@ impl Formatter for CliFormatter {
         let mut lines = vec![header, sep];
         for (i, p) in pairs.iter().enumerate() {
             lines.push(format!(
-                "{:>4} | {:>5} | {:<width$} | {}",
+                "{:>4} | {:>5} | {:>7.4} | {:<width$} | {}",
                 i + 1,
                 p.count,
+                p.score,
                 p.file1,
                 p.file2,
                 width = max_f1
@@ -43,14 +45,15 @@ impl Formatter for MarkdownFormatter {
             return "No pairs found.".to_string();
         }
         let mut lines = vec![
-            "| Rank | Changes | File 1 | File 2 |".to_string(),
-            "|------|---------|--------|--------|".to_string(),
+            "| Rank | Count | Score | File 1 | File 2 |".to_string(),
+            "|------|-------|---------|--------|--------|".to_string(),
         ];
         for (i, p) in pairs.iter().enumerate() {
             lines.push(format!(
-                "| {} | {} | `{}` | `{}` |",
+                "| {} | {} | {:.4} | `{}` | `{}` |",
                 i + 1,
                 p.count,
+                p.score,
                 p.file1,
                 p.file2
             ));
