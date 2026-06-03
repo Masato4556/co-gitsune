@@ -61,9 +61,11 @@ enum Commands {
         /// Number of top pairs to show.
         #[arg(long, default_value_t = 20)]
         top: usize,
-        /// Filter pairs to those involving this file.
+        /// Filter pairs to those involving a file matching this pattern.
+        /// Can be specified multiple times for AND conditions.
+        /// Supports exact match, directory prefix (e.g. `src/foo`), and globs (e.g. `**/*.test.ts`).
         #[arg(long)]
-        filter: Option<String>,
+        filter: Vec<String>,
         /// Output in Markdown table format.
         #[arg(long)]
         markdown: bool,
@@ -128,7 +130,7 @@ fn run_analyze(
     Ok(())
 }
 
-fn run_display(data: PathBuf, top: usize, filter: Option<String>, markdown: bool, sort: SortMode, min_count: Option<u32>) -> Result<()> {
+fn run_display(data: PathBuf, top: usize, filters: Vec<String>, markdown: bool, sort: SortMode, min_count: Option<u32>) -> Result<()> {
     if !data.exists() {
         eprintln!("Error: {} not found.", data.display());
         process::exit(1);
@@ -139,10 +141,10 @@ fn run_display(data: PathBuf, top: usize, filter: Option<String>, markdown: bool
         SortMode::Jaccard => Box::new(JaccardScorer),
     };
     let analysis = AnalysisData::from_file(&data)?;
-    let pairs = filter_pairs(&analysis, Some(top), filter.as_deref(), scorer.as_ref(), min_count);
+    let pairs = filter_pairs(&analysis, Some(top), &filters, scorer.as_ref(), min_count);
 
     println!("\nCo-change Analysis Results (Total pairs: {})", pairs.len());
-    if let Some(ref f) = filter {
+    for f in &filters {
         println!("Filtered by: {f}");
     }
     if let Some(min) = min_count {
