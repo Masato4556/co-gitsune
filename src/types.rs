@@ -92,6 +92,7 @@ impl AnalysisData {
 #[derive(Debug, Clone)]
 pub struct FilePair {
     pub count: u32,
+    pub jaccard: f64,
     pub score: f64,
     pub file1: RepoPath,
     pub file2: RepoPath,

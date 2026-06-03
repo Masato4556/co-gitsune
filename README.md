@@ -67,10 +67,11 @@ co-gitsune display [options]
 | `--data <path>` | Path to the data file (default: `co-change-data.gitsune.json`) |
 | `--top <n>` | Show top N pairs (default: `20`) |
 | `--filter <file>` | Only show pairs involving this file |
-| `--score <mode>` | Scoring strategy: `count` (default) or `jaccard` |
+| `--sort <mode>` | Sort order: `count` (default) or `jaccard` |
+| `--min-count <n>` | Exclude pairs with fewer than N co-changes |
 | `--markdown` | Output in Markdown table format |
 
-`--score jaccard` sorts by Jaccard similarity (`co_change / (count_a + count_b - co_change)`), which normalizes for files that change frequently and reduces noise.
+Output always shows both **Count** and **Jaccard** columns regardless of `--score`. `--score` controls only the sort order. Jaccard similarity is `co_change / (count_a + count_b - co_change)` — values close to 1.0 with a low count indicate a spurious pair; use `--min-count` to filter these out.
 
 **Examples:**
 
@@ -78,8 +79,11 @@ co-gitsune display [options]
 # Show top 20 pairs
 co-gitsune display
 
-# Sort by Jaccard similarity to reduce high-frequency file noise
-co-gitsune display --score jaccard
+# Sort by Jaccard similarity
+co-gitsune display --sort jaccard
+
+# Filter out low-count noise (recommended with --sort jaccard)
+co-gitsune display --sort jaccard --min-count 5
 
 # Show top 50 pairs in Markdown
 co-gitsune display --top 50 --markdown

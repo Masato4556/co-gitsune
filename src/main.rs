@@ -19,7 +19,7 @@ use scorer::{CountScorer, JaccardScorer, Scorer};
 use types::AnalysisData;
 
 #[derive(clap::ValueEnum, Clone)]
-enum ScoreMode {
+enum SortMode {
     /// Sort by raw co-change count (default).
     Count,
     /// Sort by Jaccard similarity: co_change / (count_a + count_b - co_change).
@@ -67,9 +67,12 @@ enum Commands {
         /// Output in Markdown table format.
         #[arg(long)]
         markdown: bool,
-        /// Score to sort by.
+        /// Sort order.
         #[arg(long, default_value = "count", value_enum)]
-        score: ScoreMode,
+        sort: SortMode,
+        /// Exclude pairs with fewer than N co-changes.
+        #[arg(long)]
+        min_count: Option<u32>,
     },
 }
 
@@ -125,22 +128,25 @@ fn run_analyze(
     Ok(())
 }
 
-fn run_display(data: PathBuf, top: usize, filter: Option<String>, markdown: bool, score: ScoreMode) -> Result<()> {
+fn run_display(data: PathBuf, top: usize, filter: Option<String>, markdown: bool, sort: SortMode, min_count: Option<u32>) -> Result<()> {
     if !data.exists() {
         eprintln!("Error: {} not found.", data.display());
         process::exit(1);
     }
 
-    let scorer: Box<dyn Scorer> = match score {
-        ScoreMode::Count => Box::new(CountScorer),
-        ScoreMode::Jaccard => Box::new(JaccardScorer),
+    let scorer: Box<dyn Scorer> = match sort {
+        SortMode::Count => Box::new(CountScorer),
+        SortMode::Jaccard => Box::new(JaccardScorer),
     };
     let analysis = AnalysisData::from_file(&data)?;
-    let pairs = filter_pairs(&analysis, Some(top), filter.as_deref(), scorer.as_ref());
+    let pairs = filter_pairs(&analysis, Some(top), filter.as_deref(), scorer.as_ref(), min_count);
 
     println!("\nCo-change Analysis Results (Total pairs: {})", pairs.len());
     if let Some(ref f) = filter {
         println!("Filtered by: {f}");
+    }
+    if let Some(min) = min_count {
+        println!("Min count: {min}");
     }
     println!("{}", "-".repeat(40));
 
@@ -160,8 +166,8 @@ fn main() {
         Commands::Analyze { data, reset, update, since, max_commits } => {
             run_analyze(data, reset, update, since, max_commits)
         }
-        Commands::Display { data, top, filter, markdown, score } => {
-            run_display(data, top, filter, markdown, score)
+        Commands::Display { data, top, filter, markdown, sort, min_count } => {
+            run_display(data, top, filter, markdown, sort, min_count)
         }
     };
 
