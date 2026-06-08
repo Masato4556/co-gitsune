@@ -141,9 +141,11 @@ fn run_display(data: PathBuf, top: usize, filters: Vec<String>, markdown: bool, 
         SortMode::Jaccard => Box::new(JaccardScorer),
     };
     let analysis = AnalysisData::from_file(&data)?;
-    let pairs = filter_pairs(&analysis, Some(top), &filters, scorer.as_ref(), min_count);
+    let mut pairs = filter_pairs(&analysis, None, &filters, scorer.as_ref(), min_count);
+    let total = pairs.len();
+    pairs.truncate(top);
 
-    println!("\nCo-change Analysis Results (Total pairs: {})", pairs.len());
+    println!("\nCo-change Analysis Results (Showing {} of {} pairs)", pairs.len(), total);
     for f in &filters {
         println!("Filtered by: {f}");
     }
