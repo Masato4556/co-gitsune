@@ -141,7 +141,7 @@ fn run_display(data: PathBuf, top: usize, filters: Vec<String>, markdown: bool, 
         SortMode::Jaccard => Box::new(JaccardScorer),
     };
     let analysis = AnalysisData::from_file(&data)?;
-    let mut pairs = filter_pairs(&analysis, None, &filters, scorer.as_ref(), min_count);
+    let mut pairs = filter_pairs(&analysis, &filters, scorer.as_ref(), min_count);
     let total = pairs.len();
     pairs.truncate(top);
 

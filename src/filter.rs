@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use crate::ignore::fnmatch;
 use crate::scorer::Scorer;
-use crate::types::{AnalysisData, FilePair, FileId, RepoPath};
+use crate::types::{AnalysisData, FileEntry, FilePair, FileId, RepoPath};
 
 fn jaccard_similarity(co_change: u32, count_a: u32, count_b: u32) -> f64 {
     let union = count_a.saturating_add(count_b).saturating_sub(co_change);
@@ -23,9 +23,8 @@ fn matches_filter(path: &str, pattern: &str) -> bool {
 
 fn collect_pairs(
     counts: &HashMap<FileId, HashMap<FileId, u32>>,
-    id_to_file: &[RepoPath],
+    id_to_path: &[RepoPath],
     file_change_counts: &HashMap<FileId, u32>,
-    top_n: Option<usize>,
     filters: &[String],
     scorer: &dyn Scorer,
     min_count: Option<u32>,
@@ -36,31 +35,34 @@ fn collect_pairs(
             if min_count.is_some_and(|min| count < min) {
                 continue;
             }
-            let file1 = id_to_file.get(id1.as_usize()).cloned().unwrap_or_default();
-            let file2 = id_to_file.get(id2.as_usize()).cloned().unwrap_or_default();
+            let path1 = id_to_path.get(id1.as_usize()).cloned().unwrap_or_default();
+            let path2 = id_to_path.get(id2.as_usize()).cloned().unwrap_or_default();
             // AND condition: every filter must be matched by at least one file in the pair.
             if !filters.iter().all(|f| {
-                matches_filter(file1.as_str(), f) || matches_filter(file2.as_str(), f)
+                matches_filter(path1.as_str(), f) || matches_filter(path2.as_str(), f)
             }) {
                 continue;
             }
-            let count_a = file_change_counts.get(&id1).copied().unwrap_or(0);
-            let count_b = file_change_counts.get(&id2).copied().unwrap_or(0);
-            let score = scorer.score(count, count_a, count_b);
-            let jaccard = jaccard_similarity(count, count_a, count_b);
-            pairs.push(FilePair { count, jaccard, score, file1, file2 });
+            let changes_a = file_change_counts.get(&id1).copied().unwrap_or(0);
+            let changes_b = file_change_counts.get(&id2).copied().unwrap_or(0);
+            let score = scorer.score(count, changes_a, changes_b);
+            let jaccard = jaccard_similarity(count, changes_a, changes_b);
+            pairs.push(FilePair {
+                entry1: FileEntry { path: path1, changes: changes_a },
+                entry2: FileEntry { path: path2, changes: changes_b },
+                count,
+                jaccard,
+                score,
+            });
         }
     }
     pairs.sort_unstable_by(|a, b| b.score.partial_cmp(&a.score).unwrap_or(std::cmp::Ordering::Equal));
-    if let Some(n) = top_n {
-        pairs.truncate(n);
-    }
     pairs
 }
 
 struct ResolvedData {
     counts: HashMap<FileId, HashMap<FileId, u32>>,
-    id_to_file: Vec<RepoPath>,
+    id_to_path: Vec<RepoPath>,
     file_change_counts: HashMap<FileId, u32>,
 }
 
@@ -81,13 +83,13 @@ fn resolve_ids(data: &AnalysisData) -> ResolvedData {
         .iter()
         .filter_map(|(k, v)| Some((FileId(k.parse::<u32>().ok()?), *v)))
         .collect();
-    let id_to_file = data.id_to_file.iter().map(|s| RepoPath::new(s)).collect();
-    ResolvedData { counts, id_to_file, file_change_counts }
+    let id_to_path = data.id_to_path.iter().map(|s| RepoPath::new(s)).collect();
+    ResolvedData { counts, id_to_path, file_change_counts }
 }
 
-pub fn filter_pairs(data: &AnalysisData, top_n: Option<usize>, filters: &[String], scorer: &dyn Scorer, min_count: Option<u32>) -> Vec<FilePair> {
+pub fn filter_pairs(data: &AnalysisData, filters: &[String], scorer: &dyn Scorer, min_count: Option<u32>) -> Vec<FilePair> {
     let resolved = resolve_ids(data);
-    collect_pairs(&resolved.counts, &resolved.id_to_file, &resolved.file_change_counts, top_n, filters, scorer, min_count)
+    collect_pairs(&resolved.counts, &resolved.id_to_path, &resolved.file_change_counts, filters, scorer, min_count)
 }
 
 
@@ -99,15 +101,13 @@ mod tests {
     use std::collections::HashMap;
 
     fn make_data() -> AnalysisData {
-        // id_to_file: [a.py, b.py, c.py, d.py]
-        // counts: a-b=10, a-c=5, b-c=8, b-d=2, c-d=4
-        let id_to_file = vec![
+        let id_to_path = vec![
             "a.py".to_string(),
             "b.py".to_string(),
             "c.py".to_string(),
             "d.py".to_string(),
         ];
-        let file_to_id = id_to_file
+        let path_to_id = id_to_path
             .iter()
             .enumerate()
             .map(|(i, f)| (f.clone(), i as u32))
@@ -120,7 +120,7 @@ mod tests {
         .into_iter()
         .map(|(k, v)| (k.to_string(), v.into_iter().map(|(k2, v2)| (k2.to_string(), v2)).collect()))
         .collect();
-        AnalysisData { last_hash: None, file_to_id, id_to_file, counts, file_change_counts: HashMap::new() }
+        AnalysisData { last_hash: None, path_to_id, id_to_path, counts, file_change_counts: HashMap::new() }
     }
 
     fn filters(patterns: &[&str]) -> Vec<String> {
@@ -130,27 +130,28 @@ mod tests {
     #[test]
     fn returns_all_pairs_sorted_by_count_descending() {
         let data = make_data();
-        let pairs = filter_pairs(&data, None, &[], &CountScorer, None);
+        let pairs = filter_pairs(&data, &[], &CountScorer, None);
         assert_eq!(pairs.len(), 5);
         assert_eq!(pairs[0].count, 10);
-        assert_eq!(pairs[0].file1.as_str(), "a.py");
-        assert_eq!(pairs[0].file2.as_str(), "b.py");
+        assert_eq!(pairs[0].entry1.path.as_str(), "a.py");
+        assert_eq!(pairs[0].entry2.path.as_str(), "b.py");
     }
 
     #[test]
     fn filters_by_exact_filename() {
         let data = make_data();
-        let pairs = filter_pairs(&data, None, &filters(&["b.py"]), &CountScorer, None);
+        let pairs = filter_pairs(&data, &filters(&["b.py"]), &CountScorer, None);
         assert_eq!(pairs.len(), 3);
         for p in &pairs {
-            assert!(p.file1.as_str() == "b.py" || p.file2.as_str() == "b.py");
+            assert!(p.entry1.path.as_str() == "b.py" || p.entry2.path.as_str() == "b.py");
         }
     }
 
     #[test]
-    fn limits_to_top_n() {
+    fn caller_truncate_top_n() {
         let data = make_data();
-        let pairs = filter_pairs(&data, Some(3), &[], &CountScorer, None);
+        let mut pairs = filter_pairs(&data, &[], &CountScorer, None);
+        pairs.truncate(3);
         assert_eq!(pairs.len(), 3);
         assert_eq!(pairs[0].count, 10);
         assert_eq!(pairs[1].count, 8);
@@ -160,14 +161,14 @@ mod tests {
     #[test]
     fn returns_empty_for_unknown_filter_file() {
         let data = make_data();
-        let pairs = filter_pairs(&data, None, &filters(&["unknown.py"]), &CountScorer, None);
+        let pairs = filter_pairs(&data, &filters(&["unknown.py"]), &CountScorer, None);
         assert!(pairs.is_empty());
     }
 
     #[test]
     fn min_count_filters_low_count_pairs() {
         let data = make_data();
-        let pairs = filter_pairs(&data, None, &[], &CountScorer, Some(5));
+        let pairs = filter_pairs(&data, &[], &CountScorer, Some(5));
         assert!(pairs.iter().all(|p| p.count >= 5));
         assert_eq!(pairs.len(), 3); // counts: 10, 8, 5
     }
@@ -191,11 +192,11 @@ mod tests {
     fn and_filter_requires_both_patterns_matched() {
         let data = make_data();
         // Only pairs where one file matches "a*" AND one matches "b*"
-        let pairs = filter_pairs(&data, None, &filters(&["a*", "b*"]), &CountScorer, None);
+        let pairs = filter_pairs(&data, &filters(&["a*", "b*"]), &CountScorer, None);
         assert_eq!(pairs.len(), 1); // only a.py ↔ b.py
         assert!(
-            (pairs[0].file1.as_str() == "a.py" && pairs[0].file2.as_str() == "b.py")
-                || (pairs[0].file1.as_str() == "b.py" && pairs[0].file2.as_str() == "a.py")
+            (pairs[0].entry1.path.as_str() == "a.py" && pairs[0].entry2.path.as_str() == "b.py")
+                || (pairs[0].entry1.path.as_str() == "b.py" && pairs[0].entry2.path.as_str() == "a.py")
         );
     }
 }
