@@ -73,8 +73,8 @@ impl std::borrow::Borrow<str> for RepoPath {
 #[serde(rename_all = "camelCase")]
 pub struct AnalysisData {
     pub last_hash: Option<String>,
-    pub file_to_id: HashMap<String, u32>,
-    pub id_to_file: Vec<String>,
+    pub path_to_id: HashMap<String, u32>,
+    pub id_to_path: Vec<String>,
     pub counts: HashMap<String, HashMap<String, u32>>,
     /// Number of commits each file appeared in.
     #[serde(default)]
@@ -90,10 +90,16 @@ impl AnalysisData {
 }
 
 #[derive(Debug, Clone)]
+pub struct FileEntry {
+    pub path: RepoPath,
+    pub changes: u32,
+}
+
+#[derive(Debug, Clone)]
 pub struct FilePair {
+    pub entry1: FileEntry,
+    pub entry2: FileEntry,
     pub count: u32,
     pub jaccard: f64,
     pub score: f64,
-    pub file1: RepoPath,
-    pub file2: RepoPath,
 }

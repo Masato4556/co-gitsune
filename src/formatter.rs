@@ -11,26 +11,32 @@ impl Formatter for CliFormatter {
         if pairs.is_empty() {
             return "No pairs found.".to_string();
         }
-        let max_f1 = pairs.iter().map(|p| p.file1.as_str().len()).max().unwrap_or(6);
+        let col1_width = pairs
+            .iter()
+            .map(|p| format!("{} ({} changes)", p.entry1.path, p.entry1.changes).len())
+            .max()
+            .unwrap_or(6);
         let header = format!(
             "{:>4} | {:>5} | {:>7} | {:<width$} | File 2",
             "Rank",
             "Count",
             "Jaccard",
             "File 1",
-            width = max_f1
+            width = col1_width
         );
         let sep = "-".repeat(header.len());
         let mut lines = vec![header, sep];
         for (i, p) in pairs.iter().enumerate() {
+            let f1 = format!("{} ({} changes)", p.entry1.path, p.entry1.changes);
+            let f2 = format!("{} ({} changes)", p.entry2.path, p.entry2.changes);
             lines.push(format!(
                 "{:>4} | {:>5} | {:>7.4} | {:<width$} | {}",
                 i + 1,
                 p.count,
                 p.jaccard,
-                p.file1,
-                p.file2,
-                width = max_f1
+                f1,
+                f2,
+                width = col1_width
             ));
         }
         lines.join("\n")
@@ -50,12 +56,14 @@ impl Formatter for MarkdownFormatter {
         ];
         for (i, p) in pairs.iter().enumerate() {
             lines.push(format!(
-                "| {} | {} | {:.4} | `{}` | `{}` |",
+                "| {} | {} | {:.4} | `{}` ({} changes) | `{}` ({} changes) |",
                 i + 1,
                 p.count,
                 p.jaccard,
-                p.file1,
-                p.file2
+                p.entry1.path,
+                p.entry1.changes,
+                p.entry2.path,
+                p.entry2.changes,
             ));
         }
         lines.join("\n")
