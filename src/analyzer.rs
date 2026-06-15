@@ -166,7 +166,7 @@ impl CoChangeAnalyzer {
                 newest_hash = Some(CommitHash::new(commit_hash));
             }
             let files = self.parse_name_status(rest);
-            if files.len() >= 2 {
+            if !files.is_empty() {
                 self.update_counts(&files);
             }
         }
@@ -281,6 +281,15 @@ mod tests {
 
         a.update_counts(&["a.py".to_string(), "b.py".to_string()]);
         assert_eq!(a.counts[&id_a][&id_b], 2);
+    }
+
+    #[test]
+    fn single_file_commit_increments_file_change_count_but_no_pairs() {
+        let (_dir, mut a) = setup();
+        a.update_counts(&["a.py".to_string()]);
+        let id_a = *a.path_to_id.get("a.py").unwrap();
+        assert_eq!(a.file_change_counts[&id_a], 1);
+        assert!(a.counts.get(&id_a).map_or(true, |m| m.is_empty()));
     }
 
     #[test]
