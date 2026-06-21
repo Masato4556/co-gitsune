@@ -69,6 +69,9 @@ enum Commands {
         /// Output in Markdown table format.
         #[arg(long)]
         markdown: bool,
+        /// Show full paths from repository root (default: auto-strip common prefix).
+        #[arg(long)]
+        full_path: bool,
         /// Sort order.
         #[arg(long, default_value = "count", value_enum)]
         sort: SortMode,
@@ -130,7 +133,7 @@ fn run_analyze(
     Ok(())
 }
 
-fn run_display(data: PathBuf, top: usize, filters: Vec<String>, markdown: bool, sort: SortMode, min_count: Option<u32>) -> Result<()> {
+fn run_display(data: PathBuf, top: usize, filters: Vec<String>, markdown: bool, full_path: bool, sort: SortMode, min_count: Option<u32>) -> Result<()> {
     if !data.exists() {
         eprintln!("Error: {} not found.", data.display());
         process::exit(1);
@@ -157,7 +160,7 @@ fn run_display(data: PathBuf, top: usize, filters: Vec<String>, markdown: bool, 
     let output = if markdown {
         MarkdownFormatter.format(&pairs)
     } else {
-        CliFormatter.format(&pairs)
+        CliFormatter { full_path }.format(&pairs)
     };
     println!("{output}");
     Ok(())
@@ -170,8 +173,8 @@ fn main() {
         Commands::Analyze { data, reset, update, since, max_commits } => {
             run_analyze(data, reset, update, since, max_commits)
         }
-        Commands::Display { data, top, filter, markdown, sort, min_count } => {
-            run_display(data, top, filter, markdown, sort, min_count)
+        Commands::Display { data, top, filter, markdown, full_path, sort, min_count } => {
+            run_display(data, top, filter, markdown, full_path, sort, min_count)
         }
     };
 
