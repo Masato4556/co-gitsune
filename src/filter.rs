@@ -22,15 +22,15 @@ fn matches_filter(path: &str, pattern: &str) -> bool {
 }
 
 fn collect_pairs(
-    counts: &HashMap<FileId, HashMap<FileId, u32>>,
+    co_change_counts: &HashMap<FileId, HashMap<FileId, u32>>,
     id_to_path: &[RepoPath],
-    file_change_counts: &HashMap<FileId, u32>,
+    change_counts: &HashMap<FileId, u32>,
     filters: &[String],
     scorer: &dyn Scorer,
     min_count: Option<u32>,
 ) -> Vec<FilePair> {
     let mut pairs: Vec<FilePair> = Vec::new();
-    for (&id1, inner) in counts {
+    for (&id1, inner) in co_change_counts {
         for (&id2, &count) in inner {
             if min_count.is_some_and(|min| count < min) {
                 continue;
@@ -43,8 +43,8 @@ fn collect_pairs(
             }) {
                 continue;
             }
-            let changes_a = file_change_counts.get(&id1).copied().unwrap_or(0);
-            let changes_b = file_change_counts.get(&id2).copied().unwrap_or(0);
+            let changes_a = change_counts.get(&id1).copied().unwrap_or(0);
+            let changes_b = change_counts.get(&id2).copied().unwrap_or(0);
             let score = scorer.score(count, changes_a, changes_b);
             let jaccard = jaccard_similarity(count, changes_a, changes_b);
             pairs.push(FilePair {
@@ -61,14 +61,14 @@ fn collect_pairs(
 }
 
 struct ResolvedData {
-    counts: HashMap<FileId, HashMap<FileId, u32>>,
+    co_change_counts: HashMap<FileId, HashMap<FileId, u32>>,
     id_to_path: Vec<RepoPath>,
-    file_change_counts: HashMap<FileId, u32>,
+    change_counts: HashMap<FileId, u32>,
 }
 
 fn resolve_ids(data: &AnalysisData) -> ResolvedData {
-    let counts = data
-        .counts
+    let co_change_counts = data
+        .co_change_counts
         .iter()
         .filter_map(|(k1, inner)| {
             let id1 = FileId(k1.parse::<u32>().ok()?);
@@ -79,17 +79,17 @@ fn resolve_ids(data: &AnalysisData) -> ResolvedData {
             Some((id1, inner_map))
         })
         .collect();
-    let file_change_counts = data.file_change_counts
+    let change_counts = data.change_counts
         .iter()
         .filter_map(|(k, v)| Some((FileId(k.parse::<u32>().ok()?), *v)))
         .collect();
     let id_to_path = data.id_to_path.iter().map(|s| RepoPath::new(s)).collect();
-    ResolvedData { counts, id_to_path, file_change_counts }
+    ResolvedData { co_change_counts, id_to_path, change_counts }
 }
 
 pub fn filter_pairs(data: &AnalysisData, filters: &[String], scorer: &dyn Scorer, min_count: Option<u32>) -> Vec<FilePair> {
     let resolved = resolve_ids(data);
-    collect_pairs(&resolved.counts, &resolved.id_to_path, &resolved.file_change_counts, filters, scorer, min_count)
+    collect_pairs(&resolved.co_change_counts, &resolved.id_to_path, &resolved.change_counts, filters, scorer, min_count)
 }
 
 
@@ -112,7 +112,7 @@ mod tests {
             .enumerate()
             .map(|(i, f)| (f.clone(), i as u32))
             .collect();
-        let counts: HashMap<String, HashMap<String, u32>> = [
+        let co_change_counts: HashMap<String, HashMap<String, u32>> = [
             ("0", vec![("1", 10u32), ("2", 5)]),
             ("1", vec![("2", 8), ("3", 2)]),
             ("2", vec![("3", 4)]),
@@ -120,7 +120,7 @@ mod tests {
         .into_iter()
         .map(|(k, v)| (k.to_string(), v.into_iter().map(|(k2, v2)| (k2.to_string(), v2)).collect()))
         .collect();
-        AnalysisData { last_hash: None, path_to_id, id_to_path, counts, file_change_counts: HashMap::new() }
+        AnalysisData { last_hash: None, path_to_id, id_to_path, co_change_counts, change_counts: HashMap::new() }
     }
 
     fn filters(patterns: &[&str]) -> Vec<String> {
