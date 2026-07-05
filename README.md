@@ -67,6 +67,7 @@ co-gitsune display [options]
 | `--data <path>` | Path to the data file (default: `co-change-data.gitsune.json`) |
 | `--top <n>` | Show top N pairs (default: `20`) |
 | `--filter <pattern>` | Only show pairs matching this pattern (repeatable for AND conditions) |
+| `--exclude <pattern>` | Exclude pairs involving a file matching this pattern (repeatable) |
 | `--sort <mode>` | Sort order: `count` (default) or `jaccard` |
 | `--min-count <n>` | Exclude pairs with fewer than N co-changes |
 | `--markdown` | Output in Markdown table format |
@@ -99,6 +100,16 @@ co-gitsune display --filter "**/*.test.ts"
 
 # Show pairs that cross two directories (AND condition)
 co-gitsune display --filter src/editor --filter src/workbench
+
+# Exclude pairs involving generated files
+co-gitsune display --exclude "**/*.generated.ts"
+
+# Exclude a specific file or directory
+co-gitsune display --exclude src/legacy
+co-gitsune display --exclude src/auth.rs
+
+# Combine --filter and --exclude
+co-gitsune display --filter src/core --exclude "**/*.test.ts"
 ```
 
 ## .gitsuneignore

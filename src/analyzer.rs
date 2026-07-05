@@ -12,10 +12,10 @@ pub struct CoChangeAnalyzer {
     pub(crate) last_hash: Option<CommitHash>,
     pub(crate) id_to_path: Vec<RepoPath>,
     pub(crate) path_to_id: HashMap<RepoPath, FileId>,
-    /// Internal counts use FileId keys for type safety; converted to/from String keys for JSON.
-    pub(crate) counts: HashMap<FileId, HashMap<FileId, u32>>,
+    /// Internal co-change counts use FileId keys for type safety; converted to/from String keys for JSON.
+    pub(crate) co_change_counts: HashMap<FileId, HashMap<FileId, u32>>,
     /// Number of commits each file appeared in.
-    pub(crate) file_change_counts: HashMap<FileId, u32>,
+    pub(crate) change_counts: HashMap<FileId, u32>,
     pub(crate) ignore_patterns: Vec<GlobPattern>,
 }
 
@@ -26,8 +26,8 @@ impl CoChangeAnalyzer {
             last_hash: None,
             id_to_path: Vec::new(),
             path_to_id: HashMap::new(),
-            counts: HashMap::new(),
-            file_change_counts: HashMap::new(),
+            co_change_counts: HashMap::new(),
+            change_counts: HashMap::new(),
             ignore_patterns: Vec::new(),
         }
     }
@@ -63,13 +63,13 @@ impl CoChangeAnalyzer {
         ids.sort_unstable();
         ids.dedup();
         for &id in &ids {
-            *self.file_change_counts.entry(id).or_default() += 1;
+            *self.change_counts.entry(id).or_default() += 1;
         }
         for i in 0..ids.len() {
             for j in (i + 1)..ids.len() {
                 let id1 = ids[i];
                 let id2 = ids[j];
-                *self.counts.entry(id1).or_default().entry(id2).or_default() += 1;
+                *self.co_change_counts.entry(id1).or_default().entry(id2).or_default() += 1;
             }
         }
     }
@@ -195,8 +195,8 @@ impl CoChangeAnalyzer {
     }
 
     fn to_analysis_data(&self) -> AnalysisData {
-        let counts = self
-            .counts
+        let co_change_counts = self
+            .co_change_counts
             .iter()
             .map(|(k1, inner)| {
                 let inner_str = inner
@@ -206,7 +206,7 @@ impl CoChangeAnalyzer {
                 (k1.0.to_string(), inner_str)
             })
             .collect();
-        let file_change_counts = self.file_change_counts
+        let change_counts = self.change_counts
             .iter()
             .map(|(k, v)| (k.0.to_string(), *v))
             .collect();
@@ -214,8 +214,8 @@ impl CoChangeAnalyzer {
             last_hash: self.last_hash.as_ref().map(|h| h.as_str().to_string()),
             path_to_id: self.path_to_id.iter().map(|(k, v)| (k.as_str().to_string(), v.0)).collect(),
             id_to_path: self.id_to_path.iter().map(|p| p.as_str().to_string()).collect(),
-            counts,
-            file_change_counts,
+            co_change_counts,
+            change_counts,
         }
     }
 
@@ -223,8 +223,8 @@ impl CoChangeAnalyzer {
         self.last_hash = data.last_hash.map(CommitHash::new);
         self.path_to_id = data.path_to_id.into_iter().map(|(k, v)| (RepoPath::new(k), FileId(v))).collect();
         self.id_to_path = data.id_to_path.into_iter().map(RepoPath::new).collect();
-        self.counts = data
-            .counts
+        self.co_change_counts = data
+            .co_change_counts
             .iter()
             .filter_map(|(k1, inner)| {
                 let id1 = FileId(k1.parse::<u32>().ok()?);
@@ -235,7 +235,7 @@ impl CoChangeAnalyzer {
                 Some((id1, inner_map))
             })
             .collect();
-        self.file_change_counts = data.file_change_counts
+        self.change_counts = data.change_counts
             .iter()
             .filter_map(|(k, v)| Some((FileId(k.parse::<u32>().ok()?), *v)))
             .collect();
@@ -275,12 +275,12 @@ mod tests {
         let id_a = *a.path_to_id.get("a.py").unwrap();
         let id_b = *a.path_to_id.get("b.py").unwrap();
         let id_c = *a.path_to_id.get("c.py").unwrap();
-        assert_eq!(a.counts[&id_a][&id_b], 1);
-        assert_eq!(a.counts[&id_a][&id_c], 1);
-        assert_eq!(a.counts[&id_b][&id_c], 1);
+        assert_eq!(a.co_change_counts[&id_a][&id_b], 1);
+        assert_eq!(a.co_change_counts[&id_a][&id_c], 1);
+        assert_eq!(a.co_change_counts[&id_b][&id_c], 1);
 
         a.update_counts(&["a.py".to_string(), "b.py".to_string()]);
-        assert_eq!(a.counts[&id_a][&id_b], 2);
+        assert_eq!(a.co_change_counts[&id_a][&id_b], 2);
     }
 
     #[test]
@@ -288,8 +288,8 @@ mod tests {
         let (_dir, mut a) = setup();
         a.update_counts(&["a.py".to_string()]);
         let id_a = *a.path_to_id.get("a.py").unwrap();
-        assert_eq!(a.file_change_counts[&id_a], 1);
-        assert!(a.counts.get(&id_a).map_or(true, |m| m.is_empty()));
+        assert_eq!(a.change_counts[&id_a], 1);
+        assert!(a.co_change_counts.get(&id_a).map_or(true, |m| m.is_empty()));
     }
 
     #[test]
@@ -304,7 +304,7 @@ mod tests {
         a2.load_data().unwrap();
         assert_eq!(a2.last_hash.as_ref().map(CommitHash::as_str), Some("abcdef"));
         assert_eq!(a2.path_to_id["a.py"], FileId(0));
-        assert_eq!(a2.counts[&FileId(0)][&FileId(1)], 1);
+        assert_eq!(a2.co_change_counts[&FileId(0)][&FileId(1)], 1);
     }
 
     #[test]

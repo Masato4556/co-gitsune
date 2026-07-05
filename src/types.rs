@@ -68,17 +68,18 @@ impl std::borrow::Borrow<str> for RepoPath {
 }
 
 /// JSON-compatible representation of the analysis data.
-/// `counts` uses String keys for JSON compatibility.
+/// `co_change_counts` uses String keys for JSON compatibility.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AnalysisData {
     pub last_hash: Option<String>,
     pub path_to_id: HashMap<String, u32>,
     pub id_to_path: Vec<String>,
-    pub counts: HashMap<String, HashMap<String, u32>>,
+    #[serde(rename = "counts")]
+    pub co_change_counts: HashMap<String, HashMap<String, u32>>,
     /// Number of commits each file appeared in.
-    #[serde(default)]
-    pub file_change_counts: HashMap<String, u32>,
+    #[serde(default, rename = "fileChangeCounts")]
+    pub change_counts: HashMap<String, u32>,
 }
 
 impl AnalysisData {
