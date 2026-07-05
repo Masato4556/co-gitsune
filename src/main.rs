@@ -5,7 +5,6 @@ mod ignore;
 mod scorer;
 mod types;
 
-
 use std::path::PathBuf;
 use std::process;
 
@@ -13,7 +12,7 @@ use anyhow::Result;
 use clap::{Parser, Subcommand};
 
 use analyzer::CoChangeAnalyzer;
-use filter::filter_pairs;
+use filter::{filter_pairs, PatternRule};
 use formatter::{CliFormatter, Formatter, MarkdownFormatter};
 use scorer::{CountScorer, JaccardScorer, Scorer};
 use types::AnalysisData;
@@ -66,6 +65,11 @@ enum Commands {
         /// Supports exact match, directory prefix (e.g. `src/foo`), and globs (e.g. `**/*.test.ts`).
         #[arg(long)]
         filter: Vec<String>,
+        /// Exclude pairs involving a file matching this pattern.
+        /// Can be specified multiple times; a pair is excluded if either file matches any pattern.
+        /// Supports the same syntax as --filter.
+        #[arg(long)]
+        exclude: Vec<String>,
         /// Output in Markdown table format.
         #[arg(long)]
         markdown: bool,
@@ -101,13 +105,22 @@ fn run_analyze(
 
     if update {
         if data.exists() {
-            println!("Loading existing data from {} for incremental update...", data.display());
+            println!(
+                "Loading existing data from {} for incremental update...",
+                data.display()
+            );
             analyzer.load_data()?;
         } else {
-            println!("Warning: {} not found. Starting fresh analysis...", data.display());
+            println!(
+                "Warning: {} not found. Starting fresh analysis...",
+                data.display()
+            );
         }
     } else {
-        println!("Starting fresh analysis (will overwrite {})...", data.display());
+        println!(
+            "Starting fresh analysis (will overwrite {})...",
+            data.display()
+        );
     }
 
     let ignore_file = PathBuf::from(".gitsuneignore");
@@ -133,7 +146,16 @@ fn run_analyze(
     Ok(())
 }
 
-fn run_display(data: PathBuf, top: usize, filters: Vec<String>, markdown: bool, full_path: bool, sort: SortMode, min_count: Option<u32>) -> Result<()> {
+fn run_display(
+    data: PathBuf,
+    top: usize,
+    filters: Vec<String>,
+    excludes: Vec<String>,
+    markdown: bool,
+    full_path: bool,
+    sort: SortMode,
+    min_count: Option<u32>,
+) -> Result<()> {
     if !data.exists() {
         eprintln!("Error: {} not found.", data.display());
         process::exit(1);
@@ -143,14 +165,26 @@ fn run_display(data: PathBuf, top: usize, filters: Vec<String>, markdown: bool, 
         SortMode::Count => Box::new(CountScorer),
         SortMode::Jaccard => Box::new(JaccardScorer),
     };
+    let rules: Vec<PatternRule> = filters
+        .iter()
+        .map(|f| PatternRule::include(f))
+        .chain(excludes.iter().map(|e| PatternRule::exclude(e)))
+        .collect();
     let analysis = AnalysisData::from_file(&data)?;
-    let mut pairs = filter_pairs(&analysis, &filters, scorer.as_ref(), min_count);
+    let mut pairs = filter_pairs(&analysis, &rules, scorer.as_ref(), min_count);
     let total = pairs.len();
     pairs.truncate(top);
 
-    println!("\nCo-change Analysis Results (Showing {} of {} pairs)", pairs.len(), total);
+    println!(
+        "\nCo-change Analysis Results (Showing {} of {} pairs)",
+        pairs.len(),
+        total
+    );
     for f in &filters {
         println!("Filtered by: {f}");
+    }
+    for e in &excludes {
+        println!("Excluded: {e}");
     }
     if let Some(min) = min_count {
         println!("Min count: {min}");
@@ -170,12 +204,25 @@ fn main() {
     let cli = Cli::parse();
 
     let result = match cli.command {
-        Commands::Analyze { data, reset, update, since, max_commits } => {
-            run_analyze(data, reset, update, since, max_commits)
-        }
-        Commands::Display { data, top, filter, markdown, full_path, sort, min_count } => {
-            run_display(data, top, filter, markdown, full_path, sort, min_count)
-        }
+        Commands::Analyze {
+            data,
+            reset,
+            update,
+            since,
+            max_commits,
+        } => run_analyze(data, reset, update, since, max_commits),
+        Commands::Display {
+            data,
+            top,
+            filter,
+            exclude,
+            markdown,
+            full_path,
+            sort,
+            min_count,
+        } => run_display(
+            data, top, filter, exclude, markdown, full_path, sort, min_count,
+        ),
     };
 
     if let Err(e) = result {
